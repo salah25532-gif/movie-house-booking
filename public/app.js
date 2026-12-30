@@ -243,8 +243,15 @@ async function confirmBooking() {
   if(!state.seats.size)return toast(t('selectSeatFirst'),true);
   if(!state.user){openAuth();toast(t('needLogin'));return;}
   const button=document.querySelector('[data-action="confirm-booking"]');if(button){button.disabled=true;button.textContent=t('loading');}
-  try{const {booking}=await request('/api/bookings',{method:'POST',body:JSON.stringify({movieId:state.movieId,date:state.date,time:state.time,seats:[...state.seats]})});state.booking=booking;toast(t('justBooked'));location.hash=`#/ticket/${booking.id}`;}
-  catch(err){if(err.status===409){toast(t('seatConflict'),true);await refreshSeats();}else if(err.status===401){state.user=null;updateHeader();openAuth();}else toast(err.message||t('error'),true);}
+  try{const {booking}=await request('/api/bookings',{method:'POST',body:JSON.stringify({movieId:state.movieId,date:state.date,time:state.time,seats:[...state.seats],expectedTotal:Number(currentPricing().total.toFixed(2))})});state.booking=booking;toast(t('justBooked'));location.hash=`#/ticket/${booking.id}`;}
+  catch(err){
+    if(err.status===412){
+      try {
+        state.config=await request('/api/config');
+        render();
+        toast(state.lang==='ar' ? 'تغيّر السعر. راجع المجموع الجديد قبل تأكيد الحجز.' : 'Price changed. Review the new total before confirming.',true);
+      } catch { toast(t('error'),true); }
+    }else if(err.status===409){toast(t('seatConflict'),true);await refreshSeats();}else if(err.status===401){state.user=null;updateHeader();openAuth();}else toast(err.message||t('error'),true);}
   finally{if(button){button.disabled=false;button.textContent=t('confirm');}}
 }
 
