@@ -82,7 +82,7 @@ async function editDb(modify) {
     // قفل السجل لمنع تعارض عمليات الحجز والتسجيل.
     const result = await client.query('SELECT document FROM movie_house_state WHERE id = 1 FOR UPDATE');
     const db = ensureShape(result.rows[0].document);
-    const value = await modify(db);
+    const value = await modify(db, client);
     await client.query('UPDATE movie_house_state SET document = $1::jsonb WHERE id = 1', [JSON.stringify(db)]);
     // تثبيت التعديل بعد نجاح العملية.
     await client.query('COMMIT');
@@ -96,4 +96,36 @@ async function editDb(modify) {
   }
 }
 // إتاحة وظائف قاعدة البيانات للخادم.
-module.exports = { initialize, readDb, editDb };
+// Seed once without overwriting a price edited in DataGrip.
+async function initializeMovies(movies) {
+  if (!pool) return;
+  await pool.query(`CREATE TABLE IF NOT EXISTS public.movies (
+    id integer PRIMARY KEY CHECK (id > 0),
+    movie_id text UNIQUE NOT NULL,
+    movie_name text NOT NULL,
+    price numeric(10,2) NOT NULL CHECK (price > 0 AND price <> 'NaN'::numeric)
+  )`);
+  await pool.query(`INSERT INTO public.movies (id, movie_id, movie_name, price)
+    SELECT id, movie_id, movie_name, price FROM jsonb_to_recordset($1::jsonb)
+      AS seed(id integer, movie_id text, movie_name text, price numeric)
+    ON CONFLICT (movie_id) DO NOTHING`, [JSON.stringify(movies.map(m => ({
+      id: m.number, movie_id: m.id, movie_name: m.title, price: m.price
+    })))]);
+}
+
+async function pricedMovies(movies, transaction) {
+  if (!pool) return movies;
+  // Lock the selected price until the booking commits.
+  const result = transaction
+    ? await transaction.query('SELECT id, movie_id, price FROM public.movies WHERE movie_id = $1 FOR SHARE', [movies[0].id])
+    : await pool.query('SELECT id, movie_id, price FROM public.movies');
+  return movies.map(movie => {
+    const row = result.rows.find(r => r.movie_id === movie.id);
+    if (!row || row.id !== movie.number || !(Number(row.price) > 0) || !Number.isFinite(Number(row.price))) {
+      throw new Error('Invalid movie price record: ' + movie.id);
+    }
+    return { ...movie, price: Number(row.price) };
+  });
+}
+
+module.exports = { initialize, readDb, editDb, initializeMovies, pricedMovies };
