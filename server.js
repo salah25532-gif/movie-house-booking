@@ -3,7 +3,7 @@
 // استدعاء مكتبات الخادم والملفات والتشفير.
 const http = require('node:http');
 const fs = require('node:fs');
-const { initialize, readDb, editDb } = require('./datastore');
+const { initialize, readDb, editDb, initializeMovies, pricedMovies } = require('./datastore');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
@@ -20,12 +20,12 @@ const ROWS = 'ABCDEFGH';
 const SHOW_TIMES = ['14:30', '17:15', '20:00', '22:15'];
 // بيانات الأفلام التجريبية وأسعار التذاكر.
 const MOVIES = [
-  { id: 'nebula', title: 'Nebula Rising', titleAr: 'صعود السديم', genre: 'sci-fi', runtime: 128, age: 'PG-13', rating: 8.9, price: 7.00, year: 2026, color: '#65d4fa', image: '/assets/nebula.svg', desc: 'A lost signal from the farthest edge of the universe pulls one pilot into an impossible mission.', descAr: 'إشارة غامضة من أقاصي الكون تقود طيّارًا إلى مهمة لا تُصدق.' },
-  { id: 'midnight', title: 'Midnight Chase', titleAr: 'مطاردة منتصف الليل', genre: 'action', runtime: 114, age: 'PG-13', rating: 8.5, price: 6.50, year: 2026, color: '#fa797c', image: '/assets/midnight.svg', desc: 'One night. One city. A race against a countdown that cannot be stopped.', descAr: 'ليلة واحدة ومدينة كاملة وسباق مع عدّ تنازلي لا يتوقف.' },
-  { id: 'echo', title: 'Echoes of Time', titleAr: 'أصداء الزمن', genre: 'drama', runtime: 136, age: 'PG', rating: 9.1, price: 7.50, year: 2026, color: '#fabd87', image: '/assets/echo.svg', desc: 'A forgotten letter changes the course of two lives, separated by decades.', descAr: 'رسالة منسية تغيّر حياة شخصين فرّقتهما عقود من الزمن.' },
-  { id: 'shadow', title: 'Shadow Protocol', titleAr: 'بروتوكول الظل', genre: 'thriller', runtime: 122, age: '16+', rating: 8.7, price: 7.00, year: 2026, color: '#a4a3fc', image: '/assets/shadow.svg', desc: 'A cybersecurity analyst uncovers a conspiracy hidden inside the most trusted network in the world.', descAr: 'محلل أمن سيبراني يكتشف مؤامرة داخل أكثر الشبكات ثقة في العالم.' },
-  { id: 'blue', title: 'Beyond the Blue', titleAr: 'ما وراء الأزرق', genre: 'adventure', runtime: 119, age: 'PG', rating: 8.4, price: 6.00, year: 2026, color: '#70e3d7', image: '/assets/blue.svg', desc: 'Beneath the surface lies a world no explorer has ever returned to describe.', descAr: 'تحت سطح البحر عالم لم يعد أي مستكشف ليحكي قصته.' },
-  { id: 'solstice', title: 'The Last Solstice', titleAr: 'الانقلاب الأخير', genre: 'sci-fi', runtime: 131, age: 'PG-13', rating: 8.8, price: 7.50, year: 2026, color: '#eccb78', image: '/assets/solstice.svg', desc: 'When daylight vanishes, a small team must restore the light before the world falls silent.', descAr: 'عندما يختفي ضوء النهار، يحاول فريق صغير إعادة النور قبل أن يصمت العالم.' }
+  { number: 1, id: 'nebula', title: 'Nebula Rising', titleAr: 'صعود السديم', genre: 'sci-fi', runtime: 128, age: 'PG-13', rating: 8.9, price: 7.00, year: 2026, color: '#65d4fa', image: '/assets/nebula.svg', desc: 'A lost signal from the farthest edge of the universe pulls one pilot into an impossible mission.', descAr: 'إشارة غامضة من أقاصي الكون تقود طيّارًا إلى مهمة لا تُصدق.' },
+  { number: 2, id: 'midnight', title: 'Midnight Chase', titleAr: 'مطاردة منتصف الليل', genre: 'action', runtime: 114, age: 'PG-13', rating: 8.5, price: 6.50, year: 2026, color: '#fa797c', image: '/assets/midnight.svg', desc: 'One night. One city. A race against a countdown that cannot be stopped.', descAr: 'ليلة واحدة ومدينة كاملة وسباق مع عدّ تنازلي لا يتوقف.' },
+  { number: 3, id: 'echo', title: 'Echoes of Time', titleAr: 'أصداء الزمن', genre: 'drama', runtime: 136, age: 'PG', rating: 9.1, price: 7.50, year: 2026, color: '#fabd87', image: '/assets/echo.svg', desc: 'A forgotten letter changes the course of two lives, separated by decades.', descAr: 'رسالة منسية تغيّر حياة شخصين فرّقتهما عقود من الزمن.' },
+  { number: 4, id: 'shadow', title: 'Shadow Protocol', titleAr: 'بروتوكول الظل', genre: 'thriller', runtime: 122, age: '16+', rating: 8.7, price: 7.00, year: 2026, color: '#a4a3fc', image: '/assets/shadow.svg', desc: 'A cybersecurity analyst uncovers a conspiracy hidden inside the most trusted network in the world.', descAr: 'محلل أمن سيبراني يكتشف مؤامرة داخل أكثر الشبكات ثقة في العالم.' },
+  { number: 5, id: 'blue', title: 'Beyond the Blue', titleAr: 'ما وراء الأزرق', genre: 'adventure', runtime: 119, age: 'PG', rating: 8.4, price: 6.00, year: 2026, color: '#70e3d7', image: '/assets/blue.svg', desc: 'Beneath the surface lies a world no explorer has ever returned to describe.', descAr: 'تحت سطح البحر عالم لم يعد أي مستكشف ليحكي قصته.' },
+  { number: 6, id: 'solstice', title: 'The Last Solstice', titleAr: 'الانقلاب الأخير', genre: 'sci-fi', runtime: 131, age: 'PG-13', rating: 8.8, price: 7.50, year: 2026, color: '#eccb78', image: '/assets/solstice.svg', desc: 'When daylight vanishes, a small team must restore the light before the world falls silent.', descAr: 'عندما يختفي ضوء النهار، يحاول فريق صغير إعادة النور قبل أن يصمت العالم.' }
 ];
 
 // استخراج التاريخ والوقت حسب توقيت عمّان.
@@ -142,7 +142,7 @@ async function api(req, res, pathname, url) {
   if (req.method !== 'GET' && req.method !== 'POST') return error(res, 405, 'Method not allowed.');
   if (!confirmSameOrigin(req)) return error(res, 403, 'Untrusted origin.');
   // إرسال الأفلام والمواعيد المتاحة.
-  if (req.method === 'GET' && pathname === '/api/config') return json(res, 200, { movies: MOVIES, dates: upcomingDates(), times: SHOW_TIMES, today: ammanParts().date, currency: 'JOD' });
+  if (req.method === 'GET' && pathname === '/api/config') return json(res, 200, { movies: await pricedMovies(MOVIES), dates: upcomingDates(), times: SHOW_TIMES, today: ammanParts().date, currency: 'JOD' });
   // التحقق من حساب المستخدم المسجل.
   if (req.method === 'GET' && pathname === '/api/auth/me') return json(res, 200, { user: await currentUser(req) });
   // إرسال المقاعد المشغولة حسب العرض.
@@ -233,12 +233,22 @@ async function api(req, res, pathname, url) {
   if (pathname === '/api/bookings' && req.method === 'POST') {
     const user = await currentUser(req); if (!user) return error(res, 401, 'Please sign in first.');
     const b = await readBody(req); if (!b || !validShowing(b.movieId, b.date, b.time) || !Array.isArray(b.seats) || b.seats.length < 1 || b.seats.length > 8 || !b.seats.every(isValidSeat) || new Set(b.seats).size !== b.seats.length) return error(res, 400, 'Invalid showing or seat selection (1–8 seats).');
-    const movie = MOVIES.find(m => m.id === b.movieId);
-    const booking = { id: crypto.randomUUID(), code: 'MH-' + crypto.randomBytes(4).toString('hex').toUpperCase(), userId: user.id, movieId: b.movieId, date: b.date, time: b.time, seats: [...b.seats].sort(), ...priceBreakdown(movie, b.seats), createdAt: new Date().toISOString(), status: 'CONFIRMED', paymentStatus: 'DEMO — NO PAYMENT' };
-    await editDb(db => {
+    const booking = await editDb(async (db, client) => {
+      const [movie] = await pricedMovies([MOVIES.find(m => m.id === b.movieId)], client);
+      const prices = priceBreakdown(movie, b.seats);
+      if (b.expectedTotal !== prices.total) {
+        throw { status: 412, message: 'The price changed. Refresh and review your total.' };
+      }
+      const record = {
+        id: crypto.randomUUID(), code: 'MH-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
+        userId: user.id, movieId: b.movieId, date: b.date, time: b.time,
+        seats: [...b.seats].sort(), ...prices, createdAt: new Date().toISOString(),
+        status: 'CONFIRMED', paymentStatus: 'DEMO — NO PAYMENT'
+      };
       const taken = new Set(getSeats(db, b.movieId, b.date, b.time));
       if (b.seats.some(s => taken.has(s))) throw { status: 409, message: 'Some seats have just been booked. Please select other seats.' };
-      db.bookings.push(booking);
+      db.bookings.push(record);
+      return record;
     });
     return json(res, 201, { booking: safeBooking(booking) });
   }
@@ -273,6 +283,6 @@ const server = http.createServer(async (req, res) => {
   catch (e) { if (!res.headersSent && !res.destroyed) error(res, e.status || 500, e.status ? e.message : 'Unexpected server error.'); if (!e.status) console.error(e); }
 });
 // تهيئة قاعدة البيانات ثم تشغيل الخادم.
-initialize().then(() => server.listen(PORT, HOST, () => {
+initialize().then(() => initializeMovies(MOVIES)).then(() => server.listen(PORT, HOST, () => {
   console.log(`\nMOVIE HOUSE is running at http://${HOST}:${PORT}\nPress Ctrl+C to stop.\n`);
 })).catch(err => { console.error('Could not initialize database:', err); process.exit(1); });
